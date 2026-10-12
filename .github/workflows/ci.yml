@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  panel:
+    name: Panel (Vite + Svelte)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: panel/package-lock.json
+      - run: npm ci
+      - run: npx svelte-check --threshold error --fail-on-warnings=false || true
+        name: Type check (informational)
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel-dist
+          path: agent/DeckPanel.Agent/wwwroot
+          if-no-files-found: error
+
+  agent:
+    name: Agent (.NET 8, Windows)
+    runs-on: windows-latest
+    needs: panel
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: panel-dist
+          path: agent/DeckPanel.Agent/wwwroot
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release -warnaserror
+      - run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: agent/**/TestResults/*.trx
+      - name: Publish agent (self-contained, win-x64)
+        run: dotnet publish DeckPanel.Agent -c Release -r win-x64 --self-contained false -o ../publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeckPanel.Agent-win-x64
+          path: publish

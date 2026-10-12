@@ -1,0 +1,14 @@
+# .NET
+agent/**/bin/
+agent/**/obj/
+agent/DeckPanel.Agent/wwwroot/
+*.user
+.vs/
+
+# Node
+panel/node_modules/
+panel/dist/
+
+# Misc
+.claude/
+*.log

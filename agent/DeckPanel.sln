@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DeckPanel.Core", "DeckPanel.Core\DeckPanel.Core.csproj", "{BC267A56-B77F-4A88-BF2B-0769D091EA69}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DeckPanel.Agent", "DeckPanel.Agent\DeckPanel.Agent.csproj", "{AF8B0593-989E-4BA6-A78F-D944989013A9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DeckPanel.Tests", "DeckPanel.Tests\DeckPanel.Tests.csproj", "{8F952801-0543-4CB6-B7D8-41B35AD21F42}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BC267A56-B77F-4A88-BF2B-0769D091EA69}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BC267A56-B77F-4A88-BF2B-0769D091EA69}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BC267A56-B77F-4A88-BF2B-0769D091EA69}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BC267A56-B77F-4A88-BF2B-0769D091EA69}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AF8B0593-989E-4BA6-A78F-D944989013A9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AF8B0593-989E-4BA6-A78F-D944989013A9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AF8B0593-989E-4BA6-A78F-D944989013A9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AF8B0593-989E-4BA6-A78F-D944989013A9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F952801-0543-4CB6-B7D8-41B35AD21F42}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F952801-0543-4CB6-B7D8-41B35AD21F42}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F952801-0543-4CB6-B7D8-41B35AD21F42}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F952801-0543-4CB6-B7D8-41B35AD21F42}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

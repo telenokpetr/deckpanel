@@ -1,0 +1,116 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using DeckPanel.Agent.Server;
+using DeckPanel.Agent.Tray;
+using DeckPanel.Core.Config;
+using DeckPanel.Core.Pairing;
+using DeckPanel.Core.State;
+
+namespace DeckPanel.Agent;
+
+internal static class Program
+{
+    [DllImport("kernel32.dll")]
+    private static extern bool AllocConsole();
+
+    [DllImport("kernel32.dll")]
+    private static extern bool AttachConsole(int processId);
+
+    private const int AttachParentProcess = -1;
+
+    /// <summary>
+    /// WinExe не имеет консоли. Если вывод уже перенаправлен в файл или канал, ничего не трогаем.
+    /// Иначе цепляемся к консоли родителя (запуск из терминала), а при --console открываем свою.
+    /// </summary>
+    private static void EnsureConsole(bool force)
+    {
+        if (Console.IsOutputRedirected) return;
+        if (!AttachConsole(AttachParentProcess) && force) AllocConsole();
+    }
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        var opts = CliOptions.Parse(args);
+        EnsureConsole(opts.Console);
+        try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { /* нет консоли */ }
+
+        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "0.0.0";
+        var store = new ConfigStore(opts.ConfigPath ?? ConfigStore.DefaultPath());
+        var config = store.LoadOrCreate();
+        if (opts.Port is { } port) config.Port = port;
+
+        var state = new AgentState(store, config, version);
+        var pairing = new PairingService();
+
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = args,
+            ContentRootPath = AppContext.BaseDirectory,
+            WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot"),
+        });
+        builder.Logging.ClearProviders();
+        builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
+        builder.Logging.SetMinimumLevel(opts.Verbose ? LogLevel.Debug : LogLevel.Information);
+        if (!opts.Verbose)
+        {
+            // Без --verbose не шумим журналом каждого HTTP-запроса.
+            builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+            builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Warning);
+        }
+        builder.WebHost.ConfigureKestrel(k => k.ListenAnyIP(config.Port));
+
+        builder.Services.AddSingleton(state);
+        builder.Services.AddSingleton(pairing);
+        builder.Services.AddSingleton<WsHub>();
+        builder.Services.AddHostedService<DiscoveryResponder>();
+
+        var app = builder.Build();
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
+        app.MapAgentEndpoints();
+
+        var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DeckPanel");
+        var pin = pairing.IssuePin();
+        log.LogInformation("DeckPanel Agent {Version}. Панель: http://localhost:{Port}/  PIN для сопряжения: {Pin}",
+            version, config.Port, pin);
+        log.LogInformation("Конфиг: {Path}", store.Path);
+
+        var hostTask = app.RunAsync();
+
+        if (opts.NoTray)
+        {
+            hostTask.GetAwaiter().GetResult();
+            return 0;
+        }
+
+        // Трей живёт в главном STA-потоке, веб-сервер — в фоне.
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        using var tray = new TrayApp(state, pairing, log, () => app.StopAsync());
+        Application.Run(tray);
+        hostTask.GetAwaiter().GetResult();
+        return 0;
+    }
+}
+
+internal sealed record CliOptions(bool Console, bool NoTray, bool Verbose, int? Port, string? ConfigPath)
+{
+    public static CliOptions Parse(string[] args)
+    {
+        bool console = false, noTray = false, verbose = false;
+        int? port = null;
+        string? configPath = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--console": console = true; break;
+                case "--no-tray": noTray = true; console = true; break;
+                case "--verbose" or "-v": verbose = true; break;
+                case "--port" when i + 1 < args.Length && int.TryParse(args[i + 1], out var p): port = p; i++; break;
+                case "--config" when i + 1 < args.Length: configPath = args[++i]; break;
+            }
+        }
+        return new CliOptions(console, noTray, verbose, port, configPath);
+    }
+}
